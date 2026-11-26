@@ -221,8 +221,9 @@ export default function BookingModal({ pkg, image, onClose }: { pkg: Pkg | null;
           packageId: pkg.id, packageTitle: pkg.title, option: selectedOption,
           persons, addons: addonSummary, date, departTime, durationHours: effectiveDuration,
           name: name.trim(), phone: phone.trim(), notes: notes.trim(),
-          payMethod, payType: payMethod === "bank" ? payType : "full",
-          deposit: payMethod === "bank" && payType === "deposit" ? deposit : 0,
+          // العربون متاح للتحويل البنكي والدفع الإلكتروني — الكاش دائماً عند الوصول
+          payMethod, payType: payMethod === "cash" ? "full" : payType,
+          deposit: payMethod !== "cash" && payType === "deposit" ? deposit : 0,
           total, amountDue,
           promoCode: promoPct ? normalizePromoCode(promoCode) : "",
           priceBeforePromo: afterSeason,

@@ -484,6 +484,8 @@ export default function OwnerDashboard({
   const [editing, setEditing] = useState<EditState | null>(null);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function load(pass = password) {
     setLoading(true); setError("");
@@ -532,6 +534,33 @@ export default function OwnerDashboard({
       setBookings((prev) => prev.map((b) => b.id === editing.id ? { ...b, ...editing } : b));
       setEditing(null);
     } catch (e) { setEditError(e instanceof Error ? e.message : "خطأ"); } finally { setSaving(false); }
+  }
+
+  // مطابقة الحجوزات الإلكترونية مع بوابة الدفع (ميسر) وتحديث المدفوع تلقائياً
+  async function syncPayments() {
+    setSyncing(true); setSyncMsg(null);
+    try {
+      const res = await fetch(`/api/payment/reconcile?user=${user}&password=${encodeURIComponent(password)}&apply=1`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذّر الاتصال ببوابة الدفع");
+      type Match = { applied: boolean; payment?: { status?: string } };
+      const matches = (data.matched as Match[] | undefined) ?? [];
+      const applied = matches.filter((m) => m.applied).length;
+      const paidFound = matches.filter((m) => m.payment?.status === "paid").length;
+      if (applied > 0) await load();
+      setSyncMsg({
+        ok: true,
+        text: applied > 0
+          ? `تم تحديث ${applied} حجز — عُثر على دفعات مكتملة في بوابة الدفع.`
+          : paidFound > 0
+          ? `عُثر على ${paidFound} دفعة مكتملة — التحديث متاح للمالك فقط.`
+          : matches.length > 0
+          ? `عُثر على ${matches.length} عملية مرتبطة لكنها لم تكتمل (لم يتم الدفع فعلياً).`
+          : `لا توجد مدفوعات غير مسجّلة — الحجوزات الإلكترونية المعلّقة لم تُدفع في البوابة.`,
+      });
+    } catch (e) {
+      setSyncMsg({ ok: false, text: e instanceof Error ? e.message : "خطأ" });
+    } finally { setSyncing(false); }
   }
 
   async function deleteB(id: string) {
@@ -693,6 +722,20 @@ export default function OwnerDashboard({
 
           {tab === "bookings" && (
             <motion.div key="bookings" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.4 }}>
+              {/* مزامنة المدفوعات مع بوابة الدفع */}
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={syncPayments}
+                  disabled={syncing}
+                  className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-85 disabled:opacity-50"
+                >
+                  {syncing ? "جاري التحقق من بوابة الدفع..." : "🔄 تحديث المدفوعات من بوابة الدفع"}
+                </button>
+                {syncMsg && (
+                  <span className={`text-sm font-semibold ${syncMsg.ok ? "text-emerald-600" : "text-red-600"}`}>{syncMsg.text}</span>
+                )}
+              </div>
+
               {/* status filter */}
               <div className="mb-4 flex gap-2 flex-wrap">
                 {([["all", "الكل"], ["confirmed", "مؤكد"], ["pending", "قيد الانتظار"], ["cancelled", "ملغي"]] as const).map(([val, label]) => {

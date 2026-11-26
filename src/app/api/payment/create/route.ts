@@ -27,6 +27,8 @@ export async function POST(req: Request) {
       currency: "SAR",
       description: description || "حجز سوار البحرية",
       callback_url: `${SITE_URL}/payment?bookingId=${bookingId}`,
+      // يُمرَّر مع الفاتورة والدفعة الناتجة عنها → يسمح بمطابقة الدفع بالحجز لاحقاً
+      metadata: { booking_id: bookingId },
     }),
   });
 

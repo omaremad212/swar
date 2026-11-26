@@ -158,7 +158,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "تعذّر احتساب الخصم" }, { status: 422 });
     }
     total = applyPromoCode(priceBeforePromo, promoCode).total;
-    const isDeposit = body.payMethod === "bank" && body.payType === "deposit";
+    const isDeposit = body.payMethod !== "cash" && body.payType === "deposit";
     amountDue = isDeposit ? Math.ceil(total / 2) : total;
     deposit = isDeposit ? amountDue : 0;
   }
