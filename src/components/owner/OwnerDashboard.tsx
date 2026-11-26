@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Booking } from "@/lib/store";
 import { bookingDuration } from "@/lib/packages";
@@ -562,6 +562,32 @@ export default function OwnerDashboard({
       setSyncMsg({ ok: false, text: e instanceof Error ? e.message : "خطأ" });
     } finally { setSyncing(false); }
   }
+
+  // مزامنة صامتة تعمل تلقائياً: عند فتح اللوحة وكل دقيقة طالما هي مفتوحة
+  const autoSync = useCallback(async () => {
+    if (!password) return;
+    try {
+      const res = await fetch(`/api/payment/reconcile?user=${user}&password=${encodeURIComponent(password)}&apply=1`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const applied = ((data.matched as Array<{ applied: boolean }> | undefined) ?? []).filter((m) => m.applied).length;
+      if (applied > 0) {
+        setSyncMsg({ ok: true, text: `تم تسجيل دفعة جديدة من بوابة الدفع (${applied}) وتحديث اللوحة.` });
+        await load(password);
+      }
+    } catch { /* صامت */ }
+  }, [password, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!authed) return;
+    autoSync();
+    const t = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") autoSync();
+    }, 60_000);
+    const onFocus = () => autoSync();
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
+  }, [authed, autoSync]);
 
   async function deleteB(id: string) {
     if (!confirm("هل أنت متأكد من الحذف النهائي؟")) return;

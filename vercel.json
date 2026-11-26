@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/payment/cron-sync",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}
